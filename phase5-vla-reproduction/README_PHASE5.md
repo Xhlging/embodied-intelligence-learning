@@ -57,7 +57,7 @@ conda activate smolvla
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu130
 
 # ② LeRobot + SmolVLA/LIBERO/LoRA 支持（自动装 hf-libero）
-pip install -i https://pypi.tuna.tsinghua.edu.cn/simple "lerobot[smolvla,libero,peft]"
+pip install -i https://pypi.tuna.tsinghua.edu.cn/simple "lerobot[smolvla,libero,peft]==0.4.4"
 
 # ③ ffmpeg（训练必需！实测缺失时 lerobot-train 直接报错，不只是评估）
 conda install -c conda-forge ffmpeg -y
@@ -83,48 +83,18 @@ huggingface-cli download lerobot/libero_10 --repo-type dataset --local-dir data/
 
 ✅ 验证：`ls data/libero_10/meta/info.json`
 
-## 第 4 步：训练（LoRA 微调 SmolVLA）
+## 第 4 步 训练与复评
+
+在 phase5-vla-reproduction 目录中运行。仓库包含两组共 20 段历史视频，不含训练权重。已有 LoRA 检查点时可直接运行第二条命令，在 eval 后追加 pretrained_model 目录路径。
 
 ```bash
-# ① 先测速：跑 500 步，看 step/s，估算总时长
-lerobot-train \
-  --policy.path lerobot/smolvla_base \
-  --env.type libero --env.task libero_10 \
-  --dataset.repo_id lerobot/libero_10 --dataset.root ./data \
-  --output_dir ./outputs/train/smolvla_libero \
-  --steps 500 --batch_size 4 --num_workers 4 \
-  --peft.method_type LORA --peft.r 64 --peft.lora_alpha 64 \
-  --policy.optimizer_lr 1e-3 \
-  --policy.push_to_hub false \
-  --save_freq 1000
-
-# ② 看输出里的 step/s，按剩余时间定 steps（例：2 step/s → 1.5 小时 ≈ 10000 步）
-#    正式训练（改 steps 后重跑；output_dir 换新名或加 --resume true）
+bash code/run_libero.sh train
+bash code/run_libero.sh eval
 ```
 
-✅ 验证：`outputs/train/smolvla_libero/checkpoints/` 出现 checkpoint
+训练使用 20,000 步和秩 8，固定随机种子 1000。独立复评每任务 10 次，串行创建环境，输出 outputs/eval 下的 eval_info.json 与视频。code/check_eval.py 检查 10 项任务是否齐全、是否重复及每项样本数。脚本依据 LeRobot 0.4.4 参数编写，尚未在 GPU 上复评。
 
-## 第 5 步：评估 + 录制视频
-
-```bash
-lerobot-eval \
-  --policy.path ./outputs/train/smolvla_libero/checkpoints/last/pretrained_model \
-  --env.type libero --env.task libero_10 \
-  --eval.n_episodes 10 \
-  --eval.use_async_envs false \
-  --eval.recording true
-```
-
-✅ 验证：`outputs/eval/.../videos/` 出现 mp4
-
-## 第 6 步：回传
-
-```bash
-cd ~/embodied-intelligence-learning
-git add phase5-vla-reproduction/output/
-git commit -m "Phase 5: SmolVLA × LIBERO 推理视频"
-git push
-```
+历史结果为 0/10。排查时先核对适配器、基座和归一化统计，再对照数据集检查双路相机顺序及夹爪方向。使用相同初始条件比较不同检查点，保存每项任务的结果。
 
 ## 常见问题
 
@@ -135,7 +105,7 @@ git push
 | 评估时环境创建失败 | WSL2 需 `sudo apt install -y libosmesa6-dev libegl1 libgl1`（本地实证：缺库渲染崩） |
 | 首次运行 LIBERO 交互提问 | 输 n（默认路径）；或预建 `~/.libero/config.yaml` |
 | 训练太慢 | 减小 steps；用 libero_10 单任务；`--num_workers 8` |
-| 成功率低 | 正常（短训），任务要求是跑通训练-推理链路 + 视频 |
+| 成功率低 | 先核对权重、观测与动作映射，再按任务复评 |
 
 ## 备用路线（CogACT 7B 推理，已实证 API）
 
