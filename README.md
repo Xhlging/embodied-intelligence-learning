@@ -82,6 +82,7 @@ cd phase1-robot-system
 ## 参考资料
 
 - [Embodied-AI-Guide](https://github.com/TianxingChen/Embodied-AI-Guide) — 小组资料库
+- [Awesome Embodied AI](https://github.com/fendouai/awesome-embodied-ai) — 具身智能资源索引，收录机器人学习模型、仿真工具、数据集和评测基准
 - [动手学深度学习 (B站)](https://www.bilibili.com/video/BV15UREYsEN8/)
 - [VLA 综述 (arXiv:2507.10672)](https://arxiv.org/abs/2507.10672)
 - [ACT (arXiv:2304.13705)](https://arxiv.org/abs/2304.13705)
